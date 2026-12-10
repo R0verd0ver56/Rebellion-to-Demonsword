@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg/master/scripts/vcpkg.schema.json",
+  "name": "dante-rebellion-sdt-swap",
+  "version-string": "1.0.0",
+  "dependencies": [
+    "boost-atomic",
+    "boost-stl-interfaces",
+    "rsm-binary-io",
+    "span-lite",
+    "xbyak",
+    "tsl-ordered-map",
+    "fmt",
+    "spdlog",
+    "rapidcsv",
+    "directxtk"
+  ]
+}
