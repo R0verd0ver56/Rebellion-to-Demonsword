@@ -349,6 +349,15 @@ namespace
 		auto* pc = RE::PlayerCharacter::GetSingleton();
 		if (!pc || !pc->Is3DLoaded() || !g_dataLoaded) return;
 		const int sdt = SDTState(pc) ? 1 : 0;
+		if (auto* dh = RE::TESDataHandler::GetSingleton()) {
+			auto eid = g_cfg.sdtEffPlugin.empty() ? 0u : dh->LookupFormID(g_cfg.sdtEffLocal, g_cfg.sdtEffPlugin);
+			auto* mg = eid ? RE::TESForm::LookupByID<RE::EffectSetting>(eid) : nullptr;
+			bono::Logf("probe: effect id {:X} found={} onPlayer={}", eid, mg != nullptr, (mg && pc->AsMagicTarget()) ? pc->AsMagicTarget()->HasMagicEffect(mg) : false);
+			for (auto& ar : g_cfg.sdtArmors) {
+				auto aid = dh->LookupFormID(ar.local, ar.plugin);
+				bono::Logf("probe: armour {} {:X} -> id {:X} worn={}", ar.plugin, ar.local, aid, aid != 0 && pc->GetWornArmor(aid) != nullptr);
+			}
+		}
 		const bool changed = ApplyModels(sdt != 0);
 		bono::Logf("evaluate: SDT={} applied={} changed={}", sdt, g_applied, changed);
 		g_applied = sdt;
