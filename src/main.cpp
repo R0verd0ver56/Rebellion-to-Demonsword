@@ -344,6 +344,35 @@ namespace
 	bool SDTState(RE::PlayerCharacter* a_pc) { return g_force.load() || IsSDTWorn(a_pc); }
 
 	// main thread
+	// Diagnostic: what is the weapon record's model now, and which nodes hang under the player's weapon bones.
+	void DumpNode(RE::NiAVObject* a_o, int a_depth, const std::string& a_indent)
+	{
+		if (!a_o || a_depth > 5) return;
+		bono::Logf("{}{} [{}]{}", a_indent, a_o->name.c_str(), a_o->GetRTTI() ? a_o->GetRTTI()->GetName() : "?", a_o->GetFlags().any(RE::NiAVObject::Flag::kHidden) ? " HIDDEN" : "");
+		if (auto* n = a_o->AsNode()) {
+			for (auto& c : n->GetChildren()) DumpNode(c.get(), a_depth + 1, a_indent + "  ");
+		}
+	}
+
+	void DiagWeapon()
+	{
+		auto* pc = RE::PlayerCharacter::GetSingleton();
+		if (!pc) return;
+		for (auto& e : g_cfg.entries) {
+			auto* m = GetModelSlot(e);
+			bono::Logf("diag: record {} {:X} model now '{}'", e.plugin, e.local, (m && m->GetModel()) ? m->GetModel() : "?");
+		}
+		auto* root = pc->Get3D(false);
+		if (!root) { bono::Logf("diag: no 3D"); return; }
+		for (const char* nm : { "WEAPON", "SHIELD", "WeaponSword", "WeaponBack", "WeaponAxe", "WeaponMace", "WeaponDagger", "WeaponBow", "QUIVER" }) {
+			if (auto* o = root->GetObjectByName(nm)) {
+				bono::Logf("diag: bone {} children:", nm);
+				DumpNode(o, 0, "  ");
+			}
+		}
+		bono::Logf("diag: drawn={}", pc->AsActorState()->IsWeaponDrawn());
+	}
+
 	void Evaluate()
 	{
 		auto* pc = RE::PlayerCharacter::GetSingleton();
@@ -380,6 +409,12 @@ namespace
 				ReequipItems(pc, 0);
 			}
 		}
+		std::thread([] {
+			for (int ms : { 1500, 5000 }) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(ms == 1500 ? 1500 : 3500));
+				if (auto* t = SKSE::GetTaskInterface()) t->AddTask([ms] { bono::Logf("diag after {} ms:", ms); DiagWeapon(); });
+			}
+		}).detach();
 	}
 
 	void Schedule(int a_delayMs)
@@ -524,7 +559,7 @@ namespace
 			if (!g_cfg.enabled || !a_event || !a_event->target || !a_event->target->IsPlayerRef()) return RE::BSEventNotifyControl::kContinue;
 			auto* dh = RE::TESDataHandler::GetSingleton();
 			if (!dh) return RE::BSEventNotifyControl::kContinue;
-			bono::Logf("[{} ms] effect on player: {} {:X}", NowMs(), PluginOf(a_event->magicEffect), a_event->magicEffect);
+			
 			if (!g_cfg.sdtEffPlugin.empty() && a_event->magicEffect == dh->LookupFormID(g_cfg.sdtEffLocal, g_cfg.sdtEffPlugin)) {
 				bono::Logf("[{} ms] SDT effect applied", NowMs());
 				Schedule(g_cfg.delayMs);
