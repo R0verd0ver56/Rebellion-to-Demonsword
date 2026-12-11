@@ -471,6 +471,13 @@ namespace
 		}).detach();
 	}
 
+	std::string PluginOf(RE::FormID a_id)
+	{
+		auto* f = RE::TESForm::LookupByID(a_id);
+		auto* file = f ? f->GetFile(0) : nullptr;
+		return file ? std::string(file->GetFilename()) : std::string("?");
+	}
+
 	bool FromSDTPlugin(RE::FormID a_id)
 	{
 		auto* f = RE::TESForm::LookupByID(a_id);
@@ -492,7 +499,7 @@ namespace
 			if (!g_cfg.enabled || !a_event || !a_event->object || !a_event->object->IsPlayerRef()) return RE::BSEventNotifyControl::kContinue;
 			auto* dh = RE::TESDataHandler::GetSingleton();
 			if (!dh) return RE::BSEventNotifyControl::kContinue;
-			if (FromSDTPlugin(a_event->spell)) bono::Logf("[{} ms] cast: SDT spell {:X}", NowMs(), a_event->spell & 0xFFFFFF);
+			if (a_event->object && a_event->object->IsPlayerRef()) bono::Logf("[{} ms] player cast: {} {:X}", NowMs(), PluginOf(a_event->spell), a_event->spell);
 			for (auto& sp : g_cfg.startSpells) {
 				if (a_event->spell == dh->LookupFormID(sp.local, sp.plugin)) {
 					TriggerEarly("spell", sp.local);
@@ -517,7 +524,7 @@ namespace
 			if (!g_cfg.enabled || !a_event || !a_event->target || !a_event->target->IsPlayerRef()) return RE::BSEventNotifyControl::kContinue;
 			auto* dh = RE::TESDataHandler::GetSingleton();
 			if (!dh) return RE::BSEventNotifyControl::kContinue;
-			if (FromSDTPlugin(a_event->magicEffect)) bono::Logf("[{} ms] effect applied: SDT mgef {:X}", NowMs(), a_event->magicEffect & 0xFFFFFF);
+			bono::Logf("[{} ms] effect on player: {} {:X}", NowMs(), PluginOf(a_event->magicEffect), a_event->magicEffect);
 			if (!g_cfg.sdtEffPlugin.empty() && a_event->magicEffect == dh->LookupFormID(g_cfg.sdtEffLocal, g_cfg.sdtEffPlugin)) {
 				bono::Logf("[{} ms] SDT effect applied", NowMs());
 				Schedule(g_cfg.delayMs);
