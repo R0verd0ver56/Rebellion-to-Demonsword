@@ -67,6 +67,8 @@ namespace
 		int          gapMs{ 250 };
 		int          weaponDelayMs{ 0 };  // early swap only: re-equip the scabbard at once, the weapon this many ms later (0 = together)
 		bool         redraw{ true };
+		bool         refresh{ true };   // Actor::Update3DModel after the re-equip
+		bool         reset3d{ false };  // Actor::DoReset3D(false) after that (heavier, reloads every model)
 		int          redrawMs{ 450 };
 		std::vector<Entry> entries;
 		std::vector<Item>  items;
@@ -123,6 +125,8 @@ namespace
 		g_cfg.redraw  = ini.GetBool("Redraw", true);
 		g_cfg.weaponDelayMs = std::clamp(ini.GetInt("WeaponDelay", 0), 0, 8000);
 		g_cfg.redrawMs = std::clamp(ini.GetInt("RedrawGap", 450), 100, 3000);
+		g_cfg.refresh = ini.GetBool("Refresh", true);
+		g_cfg.reset3d = ini.GetBool("Reset3D", false);
 		bono::Log::Get().Init(kLogPath, ini.GetBool("LogEnabled", false), ini.GetInt("MaxLogLines", 2000));
 
 		for (auto& line : ini.GetAll("SDTArmor")) {
@@ -409,10 +413,27 @@ namespace
 				ReequipItems(pc, 0);
 			}
 		}
+		if (changed && (g_cfg.refresh || g_cfg.reset3d)) {
+			const int wait = g_cfg.gapMs + 500;
+			std::thread([wait] {
+				std::this_thread::sleep_for(std::chrono::milliseconds(wait));
+				if (auto* t = SKSE::GetTaskInterface()) t->AddTask([] {
+					if (auto* p = RE::PlayerCharacter::GetSingleton(); p && p->Is3DLoaded()) {
+						if (g_cfg.refresh) { bono::Logf("refresh: Update3DModel"); p->Update3DModel(); }
+					}
+				});
+				if (g_cfg.reset3d) {
+					std::this_thread::sleep_for(std::chrono::milliseconds(700));
+					if (auto* t = SKSE::GetTaskInterface()) t->AddTask([] {
+						if (auto* p = RE::PlayerCharacter::GetSingleton(); p && p->Is3DLoaded()) { bono::Logf("refresh: DoReset3D"); p->DoReset3D(false); }
+					});
+				}
+			}).detach();
+		}
 		std::thread([] {
 			for (int ms : { 1500, 5000 }) {
-				std::this_thread::sleep_for(std::chrono::milliseconds(ms == 1500 ? 1500 : 3500));
-				if (auto* t = SKSE::GetTaskInterface()) t->AddTask([ms] { bono::Logf("diag after {} ms:", ms); DiagWeapon(); });
+				std::this_thread::sleep_for(std::chrono::milliseconds(ms == 1500 ? 2800 : 3500));
+				if (auto* t = SKSE::GetTaskInterface()) t->AddTask([ms] { bono::Logf("diag after {} ms:", ms == 1500 ? 2800 : 6300); DiagWeapon(); });
 			}
 		}).detach();
 	}
